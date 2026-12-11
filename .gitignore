@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Next.js build outputs
+.next/
+out/
+build/
+
+# Environment files (keep .env.example, ignore secrets)
+.env
+.env.local
+.env.*.local
+
+# TypeScript / Test artifacts
+*.tsbuildinfo
+next-env.d.ts
+coverage/
