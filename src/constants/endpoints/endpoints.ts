@@ -6,4 +6,8 @@ export const ENDPOINTS = {
     ME: "/auth/me",
     UPDATE_PERMISSIONS: (userId: string) => `/auth/admin/users/${userId}/permissions`,
   },
+  PATIENT: {
+    PROFILE: "/patient/profile",
+    MEMORY_PREFERENCE: "/patient/memory-preference",
+  },
 } as const;
