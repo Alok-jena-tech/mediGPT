@@ -3,14 +3,7 @@ export const ENDPOINTS = {
   AUTH: {
     REGISTER: "/auth/register",
     LOGIN: "/auth/login",
-    REFRESH: "/auth/refresh",
-    LOGOUT: "/auth/logout",
-    VERIFY_EMAIL: "/auth/verify-email",
-    FORGOT_PASSWORD: "/auth/forgot-password",
-    RESET_PASSWORD: "/auth/reset-password",
     ME: "/auth/me",
+    UPDATE_PERMISSIONS: (userId: string) => `/auth/admin/users/${userId}/permissions`,
   },
 } as const;
-
-
-

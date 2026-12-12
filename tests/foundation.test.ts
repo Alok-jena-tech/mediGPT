@@ -26,19 +26,23 @@ describe("Frontend Foundation Utilities & Stores", () => {
     expect(useUIStore.getState().toasts).toHaveLength(1);
   });
 
-  it("stores and clears session state in authStore", () => {
+  it("stores and clears session state and checks admin permissions", () => {
     useAuthStore.getState().setSession(
       {
         id: "user-1",
-        email: "patient@example.com",
-        role: "patient",
-        isEmailVerified: true,
+        email: "admin@medigpt.com",
+        full_name: "Super Admin",
+        role: "admin",
+        permissions: { "kb:manage": true, "users:read": false },
+        is_active: true,
+        created_at: new Date().toISOString(),
       },
       "access-jwt-token"
     );
 
     expect(useAuthStore.getState().accessToken).toBe("access-jwt-token");
-    expect(useAuthStore.getState().user?.role).toBe("patient");
+    expect(useAuthStore.getState().hasPermission("kb:manage")).toBe(true);
+    expect(useAuthStore.getState().hasPermission("users:read")).toBe(false);
 
     useAuthStore.getState().clearAuth();
     expect(useAuthStore.getState().accessToken).toBeNull();

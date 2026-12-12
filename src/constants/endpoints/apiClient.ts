@@ -5,19 +5,16 @@ import axios, {
   type AxiosInstance,
   type InternalAxiosRequestConfig,
 } from "axios";
-import { ENDPOINTS } from "@/constants/endpoints/endpoints";
 import { toast } from "@/hooks/use-professional-toast";
 import { useAuthStore } from "@/store/authStore";
-import type { ApiErrorResponse } from "@/types/api";
 
-interface RetryableRequestConfig extends InternalAxiosRequestConfig {
-  _retry?: boolean;
+interface CustomRequestConfig extends InternalAxiosRequestConfig {
   skipToast?: boolean;
 }
 
-interface FailedQueueItem {
-  resolve: (token: string | null) => void;
-  reject: (error: unknown) => void;
+interface FastAPIErrorBody {
+  detail?: string;
+  error?: { message?: string };
 }
 
 const API_BASE_URL =
@@ -25,7 +22,6 @@ const API_BASE_URL =
 
 export const apiClient: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
-  withCredentials: true,
   timeout: 30_000,
 });
 
@@ -47,89 +43,36 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-let isRefreshing = false;
-let failedQueue: FailedQueueItem[] = [];
-
-function processQueue(error: unknown, token: string | null = null): void {
-  failedQueue.forEach((item) => {
-    if (error) {
-      item.reject(error);
-    } else {
-      item.resolve(token);
-    }
-  });
-  failedQueue = [];
-}
-
 apiClient.interceptors.response.use(
   (response) => response,
-  async (error: AxiosError<ApiErrorResponse>) => {
-    const originalRequest = error.config as RetryableRequestConfig | undefined;
+  (error: AxiosError<FastAPIErrorBody>) => {
+    const config = error.config as CustomRequestConfig | undefined;
     const status = error.response?.status;
-    const errorMessage =
-      error.response?.data?.error?.message ||
-      (status && status >= 500
-        ? "Server error. Please try again later."
-        : "Something went wrong");
-
-    const shouldSkipToast = Boolean(originalRequest?.skipToast);
+    const shouldSkipToast = Boolean(config?.skipToast);
 
     if (!error.response) {
       if (!shouldSkipToast) {
         toast.error(
           "Network Error",
-          "Unable to reach MediGPT API. Please check your connection."
+          "Unable to reach MediGPT API. Make sure FastAPI is running on port 8000."
         );
       }
       return Promise.reject(error);
     }
 
-    const isRefreshEndpoint = originalRequest?.url?.includes(
-      ENDPOINTS.AUTH.REFRESH
-    );
+    const message =
+      error.response.data?.detail ||
+      error.response.data?.error?.message ||
+      (status && status >= 500
+        ? "Server error. Please try again later."
+        : "Something went wrong");
 
-    if (
-      status === 401 &&
-      originalRequest &&
-      !originalRequest._retry &&
-      !isRefreshEndpoint
-    ) {
-      if (isRefreshing) {
-        return new Promise<string | null>((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        }).then((newToken) => {
-          if (newToken) {
-            originalRequest.headers.Authorization = `Bearer ${newToken}`;
-          }
-          return apiClient(originalRequest);
-        });
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      try {
-        const refreshResp = await axios.post<{ access_token: string }>(
-          `${API_BASE_URL}${ENDPOINTS.AUTH.REFRESH}`,
-          {},
-          { withCredentials: true }
-        );
-        const newAccessToken = refreshResp.data.access_token;
-        useAuthStore.getState().setAccessToken(newAccessToken);
-        processQueue(null, newAccessToken);
-        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-        return apiClient(originalRequest);
-      } catch (refreshError) {
-        processQueue(refreshError, null);
-        useAuthStore.getState().clearAuth();
-        return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
-      }
+    if (status === 401 && !config?.url?.includes("/auth/login")) {
+      useAuthStore.getState().clearAuth();
     }
 
-    if (!shouldSkipToast && status !== 401) {
-      toast.error("Request Failed", errorMessage);
+    if (!shouldSkipToast) {
+      toast.error("Request Failed", message);
     }
 
     return Promise.reject(error);
