@@ -10,4 +10,20 @@ export const ENDPOINTS = {
     PROFILE: "/patient/profile",
     MEMORY_PREFERENCE: "/patient/memory-preference",
   },
+  CHAT: {
+    CONVERSATIONS: "/chat/conversations",
+    CONVERSATION: (id: string) => `/chat/conversations/${id}`,
+    MESSAGES: (id: string) => `/chat/conversations/${id}/messages`,
+    STREAM: (id: string) => `/chat/conversations/${id}/stream`,
+    REGENERATE: (messageId: string) => `/chat/messages/${messageId}/regenerate`,
+  },
+  KB: {
+    VERSIONS: "/kb/versions",
+    VERSION: (id: string) => `/kb/versions/${id}`,
+    ACTIVATE_VERSION: (id: string) => `/kb/versions/${id}/activate`,
+    DOCUMENTS: (versionId: string) => `/kb/versions/${versionId}/documents`,
+    REINDEX_DOCUMENT: (docId: string) => `/kb/documents/${docId}/reindex`,
+    DOCUMENT: (docId: string) => `/kb/documents/${docId}`,
+    QUERY_PREVIEW: "/kb/query-preview",
+  },
 } as const;

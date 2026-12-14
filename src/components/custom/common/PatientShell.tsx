@@ -2,16 +2,20 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
+  Check,
   FileText,
   HeartPulse,
   Image as ImageIcon,
   LogOut,
   Menu,
+  MessageSquare,
   MessageSquarePlus,
   Mic,
+  Pencil,
   Pill,
+  Trash2,
   X,
 } from "lucide-react";
 import { MedicalAILogo } from "@/components/custom/common/MedicalAILogo";
@@ -20,8 +24,14 @@ import { Button } from "@/components/ui/button";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { cn } from "@/lib/utils";
 import { useLogout, useMeQuery } from "@/querys/useAuthQueries";
+import {
+  useConversationsQuery,
+  useDeleteConversationMutation,
+  useRenameConversationMutation,
+} from "@/querys/useChatQueries";
 import { usePatientProfileQuery } from "@/querys/usePatientQueries";
 import { useAuthStore } from "@/store/authStore";
+import type { Conversation } from "@/types/chat";
 
 const NAV_ITEMS = [
   { label: "AI Medical Chat", href: "/dashboard", icon: MessageSquarePlus, ready: true },
@@ -39,10 +49,16 @@ const NAV_ITEMS = [
 
 export function PatientShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
   const user = useAuthStore((s) => s.user);
   useMeQuery();
   const { data: profile } = usePatientProfileQuery();
+  const { data: conversations = [] } = useConversationsQuery();
+  const renameConversation = useRenameConversationMutation();
+  const deleteConversation = useDeleteConversationMutation();
   const logout = useLogout();
   const { confirm } = useConfirmation();
 
@@ -52,6 +68,34 @@ export function PatientShell({ children }: { children: React.ReactNode }) {
       message: "You will need to sign in again to access your workspace.",
       confirmText: "Sign Out",
       onConfirm: () => logout(),
+    });
+  };
+
+  const startRename = (conv: Conversation) => {
+    setEditingId(conv.id);
+    setEditingTitle(conv.title);
+  };
+
+  const commitRename = () => {
+    if (!editingId) return;
+    const trimmed = editingTitle.trim();
+    if (trimmed) {
+      renameConversation.mutate({ id: editingId, title: trimmed });
+    }
+    setEditingId(null);
+  };
+
+  const handleDeleteConversation = (conv: Conversation) => {
+    confirm({
+      title: "Delete this conversation?",
+      message: `"${conv.title}" and all its messages will be permanently removed.`,
+      confirmText: "Delete",
+      onConfirm: async () => {
+        await deleteConversation.mutateAsync(conv.id);
+        if (pathname === `/dashboard/chat/${conv.id}`) {
+          router.push("/dashboard");
+        }
+      },
     });
   };
 
@@ -113,7 +157,12 @@ export function PatientShell({ children }: { children: React.ReactNode }) {
             Workspace
           </p>
           {NAV_ITEMS.map(({ label, href, icon: Icon, ready }) => {
-            const isActive = ready && pathname === href;
+            const isActive =
+              ready &&
+              (href === "/dashboard"
+                ? pathname === "/dashboard" ||
+                  pathname.startsWith("/dashboard/chat")
+                : pathname === href);
             if (!ready) {
               return (
                 <div
@@ -154,6 +203,108 @@ export function PatientShell({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
+
+          <div className="pt-4">
+            <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Recent Chats
+            </p>
+            {conversations.length === 0 ? (
+              <p className="px-2.5 py-2 text-xs text-slate-400">
+                No conversations yet. Start a new chat above.
+              </p>
+            ) : (
+              <div className="space-y-1">
+                {conversations.map((conv) => {
+                  const chatHref = `/dashboard/chat/${conv.id}`;
+                  const isChatActive = pathname === chatHref;
+                  const isEditing = editingId === conv.id;
+
+                  if (isEditing) {
+                    return (
+                      <div
+                        key={conv.id}
+                        className="flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2 py-1"
+                      >
+                        <input
+                          type="text"
+                          value={editingTitle}
+                          autoFocus
+                          onChange={(e) => setEditingTitle(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") commitRename();
+                            if (e.key === "Escape") setEditingId(null);
+                          }}
+                          className="min-w-0 flex-1 bg-transparent text-xs text-slate-900 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={commitRename}
+                          aria-label="Save title"
+                          className="rounded p-1 text-emerald-600 hover:bg-emerald-50"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          aria-label="Cancel rename"
+                          className="rounded p-1 text-slate-400 hover:bg-slate-100"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={conv.id}
+                      className={cn(
+                        "group flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs transition-colors",
+                        isChatActive
+                          ? "bg-emerald-50 text-emerald-800 border border-emerald-200/70 font-medium"
+                          : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-900"
+                      )}
+                    >
+                      <Link
+                        href={chatHref}
+                        onClick={() => setSidebarOpen(false)}
+                        className="flex min-w-0 flex-1 items-center gap-2 py-0.5"
+                      >
+                        <MessageSquare
+                          className={cn(
+                            "h-3.5 w-3.5 shrink-0",
+                            isChatActive ? "text-emerald-600" : "text-slate-400"
+                          )}
+                        />
+                        <span className="truncate">{conv.title}</span>
+                      </Link>
+                      <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                        <button
+                          type="button"
+                          onClick={() => startRename(conv)}
+                          title="Rename chat"
+                          aria-label="Rename chat"
+                          className="rounded p-1 text-slate-400 hover:bg-white hover:text-slate-700"
+                        >
+                          <Pencil className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteConversation(conv)}
+                          title="Delete chat"
+                          aria-label="Delete chat"
+                          className="rounded p-1 text-slate-400 hover:bg-white hover:text-red-600"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </nav>
 
         {/* Bottom Profile & Sign Out Footer */}
