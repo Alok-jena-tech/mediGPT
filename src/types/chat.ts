@@ -41,6 +41,6 @@ export interface StreamCallbacks {
   onDone?: (data: {
     message: ChatMessage;
     conversation_title: string;
-  }) => void;
+  }) => void | Promise<void>;
   onError?: (message: string) => void;
 }

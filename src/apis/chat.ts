@@ -118,7 +118,7 @@ async function consumeSSEEndpoint(
           callbacks.onToken?.(tokenText);
         }
       } else if (parsed.event === "done") {
-        callbacks.onDone?.(
+        await callbacks.onDone?.(
           parsed.data as Parameters<NonNullable<StreamCallbacks["onDone"]>>[0]
         );
       } else if (parsed.event === "error") {

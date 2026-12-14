@@ -99,11 +99,13 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       ? savedMessages.filter((m) => m.id !== replacingMessageId)
       : savedMessages;
 
+    const seenIds = new Set(filtered.map((m) => m.id));
     const list = [...filtered];
-    if (pendingUserMessage) {
+    if (pendingUserMessage && !seenIds.has(pendingUserMessage.id)) {
+      seenIds.add(pendingUserMessage.id);
       list.push(pendingUserMessage);
     }
-    if (streamingMessage) {
+    if (streamingMessage && !seenIds.has(streamingMessage.id)) {
       list.push(streamingMessage);
     }
     return list;
@@ -196,14 +198,11 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
             prev ? { ...prev, content: prev.content + token } : prev
           );
         },
-        onDone: async (doneData) => {
+        onDone: async () => {
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY }),
             queryClient.invalidateQueries({ queryKey: MESSAGES_KEY(targetId!) }),
           ]);
-          if (doneData.message) {
-            setStreamingMessage(doneData.message);
-          }
         },
         onError: (errMsg) => {
           streamFailed = true;
