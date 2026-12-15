@@ -6,13 +6,20 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUp,
   FileSearch,
+  FileText,
   HeartPulse,
   Loader2,
+  Paperclip,
   Pill,
   ShieldAlert,
   Stethoscope,
+  X,
 } from "lucide-react";
-import { streamChatMessage, streamRegenerateMessage } from "@/apis/chat";
+import {
+  streamChatMessage,
+  streamChatMessageWithFile,
+  streamRegenerateMessage,
+} from "@/apis/chat";
 import { ChatMessageBubble } from "@/components/custom/ai-query/ChatMessageBubble";
 import { MedicalAILogo } from "@/components/custom/common/MedicalAILogo";
 import { Button } from "@/components/ui/button";
@@ -24,7 +31,8 @@ import {
   useConversationsQuery,
   useCreateConversationMutation,
 } from "@/querys/useChatQueries";
-import type { ChatMessage } from "@/types/chat";
+import { useUIStore } from "@/store/uiStore";
+import type { ChatMessage, StreamCallbacks } from "@/types/chat";
 
 const STARTER_PROMPTS = [
   {
@@ -76,6 +84,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const createConversation = useCreateConversationMutation();
 
   const [input, setInput] = useState("");
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [isStreaming, setIsStreaming] = useState(false);
   const [pendingUserMessage, setPendingUserMessage] =
     useState<ChatMessage | null>(null);
@@ -88,6 +97,16 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const attachedFile = useUIStore((s) => s.pendingChatFile);
+  const setAttachedFile = useUIStore((s) => s.setPendingChatFile);
+
+  useEffect(() => {
+    if (attachedFile && !isStreaming) {
+      textareaRef.current?.focus();
+    }
+  }, [attachedFile, isStreaming]);
 
   const activeConversation = useMemo(
     () => conversations.find((c) => c.id === effectiveConversationId),
@@ -134,17 +153,28 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   };
 
   const handleSend = async (overrideText?: string) => {
+    const fileToSend = overrideText ? null : attachedFile;
     const text = (overrideText ?? input).trim();
-    if (!text || isStreaming) return;
+    if ((!text && !fileToSend) || isStreaming) return;
 
     const startedOnNewChatPage = !conversationId && !createdConversationId;
     let targetId = effectiveConversationId;
 
     setInput("");
+    if (fileToSend) {
+      setAttachedFile(null);
+      setFileInputKey((k) => k + 1);
+    }
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
     setIsStreaming(true);
+
+    const previewText = fileToSend
+      ? `Attached file: ${fileToSend.name}\n\n${
+          text || "Please explain this attached medical document clearly."
+        }`
+      : text;
 
     try {
       if (!targetId) {
@@ -158,7 +188,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         id: "temp-user-pending",
         conversation_id: targetId,
         role: "user",
-        content: text,
+        content: previewText,
         emergency_alert: false,
         follow_ups: [],
         model_used: null,
@@ -177,8 +207,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       });
 
       let streamFailed = false;
-
-      await streamChatMessage(targetId, text, {
+      const callbacks: StreamCallbacks = {
         onMeta: (meta) => {
           if (meta.user_message) {
             setPendingUserMessage(meta.user_message);
@@ -208,7 +237,13 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
           streamFailed = true;
           toast.error("AI Response Error", errMsg);
         },
-      });
+      };
+
+      if (fileToSend) {
+        await streamChatMessageWithFile(targetId, fileToSend, text, callbacks);
+      } else {
+        await streamChatMessage(targetId, text, callbacks);
+      }
 
       if (!streamFailed) {
         await queryClient.invalidateQueries({
@@ -390,7 +425,58 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       {/* Bottom composer */}
       <div className="shrink-0 border-t border-slate-200/70 bg-gradient-to-t from-white via-white to-white/80 px-4 pb-4 pt-3 sm:px-6">
         <div className="mx-auto w-full max-w-3xl">
+          <input
+            key={fileInputKey}
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.txt,.md"
+            className="hidden"
+            onChange={(e) => {
+              const picked = e.target.files?.[0] ?? null;
+              if (picked) {
+                setAttachedFile(picked);
+              }
+            }}
+          />
+
+          {attachedFile && (
+            <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs text-emerald-900">
+              <div className="flex min-w-0 items-center gap-2">
+                <FileText className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <span className="truncate font-medium">{attachedFile.name}</span>
+                <span className="shrink-0 text-[11px] text-emerald-700">
+                  ({Math.max(1, Math.round(attachedFile.size / 1024))} KB)
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={isStreaming}
+                onClick={() => {
+                  setAttachedFile(null);
+                  setFileInputKey((k) => k + 1);
+                }}
+                aria-label="Remove attached file"
+                className="rounded p-0.5 text-emerald-700 hover:bg-emerald-100"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           <div className="flex items-end gap-2 rounded-2xl border border-slate-300/90 bg-white p-2 shadow-sm focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={isStreaming}
+              onClick={() => fileInputRef.current?.click()}
+              title="Attach lab report (.pdf, .txt, .md)"
+              aria-label="Attach PDF or text report"
+              className="h-9 w-9 shrink-0 rounded-xl text-slate-500 hover:bg-emerald-50 hover:text-emerald-700"
+            >
+              <Paperclip className="h-4 w-4" />
+            </Button>
+
             <textarea
               ref={textareaRef}
               rows={1}
@@ -398,13 +484,17 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
               onChange={handleTextareaChange}
               onKeyDown={handleKeyDown}
               disabled={isStreaming}
-              placeholder="Ask a medical question... (Enter to send, Shift+Enter for newline)"
-              className="max-h-44 min-h-[40px] flex-1 resize-none bg-transparent px-2.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
+              placeholder={
+                attachedFile
+                  ? "Ask a question about your attached file (or press Send)..."
+                  : "Ask a medical question or attach a PDF... (Enter to send)"
+              }
+              className="max-h-44 min-h-[40px] flex-1 resize-none bg-transparent px-1.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
             />
             <Button
               type="button"
               size="icon"
-              disabled={!input.trim() || isStreaming}
+              disabled={(!input.trim() && !attachedFile) || isStreaming}
               onClick={() => void handleSend()}
               aria-label="Send message"
               className="h-9 w-9 shrink-0 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400"

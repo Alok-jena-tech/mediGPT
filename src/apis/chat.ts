@@ -71,13 +71,14 @@ async function consumeSSEEndpoint(
   callbacks: StreamCallbacks
 ): Promise<void> {
   const token = useAuthStore.getState().accessToken;
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   const response = await fetch(`${API_BASE_URL}${url}`, {
     method: "POST",
     headers: {
-      "Content-Type": "application/json",
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify(body),
+    body: isFormData ? body : JSON.stringify(body),
   });
 
   if (!response.ok || !response.body) {
@@ -139,6 +140,22 @@ export async function streamChatMessage(
   await consumeSSEEndpoint(
     ENDPOINTS.CHAT.STREAM(conversationId),
     { content },
+    callbacks
+  );
+}
+
+export async function streamChatMessageWithFile(
+  conversationId: string,
+  file: File,
+  content: string,
+  callbacks: StreamCallbacks
+): Promise<void> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("content", content);
+  await consumeSSEEndpoint(
+    ENDPOINTS.CHAT.STREAM_FILE(conversationId),
+    form,
     callbacks
   );
 }

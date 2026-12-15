@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -31,6 +31,7 @@ import {
 } from "@/querys/useChatQueries";
 import { usePatientProfileQuery } from "@/querys/usePatientQueries";
 import { useAuthStore } from "@/store/authStore";
+import { useUIStore } from "@/store/uiStore";
 import type { Conversation } from "@/types/chat";
 
 const NAV_ITEMS = [
@@ -41,7 +42,13 @@ const NAV_ITEMS = [
     icon: HeartPulse,
     ready: true,
   },
-  { label: "PDF Report Analyzer", href: "#", icon: FileText, ready: false },
+  {
+    label: "PDF Report Analyzer",
+    href: "#attach-pdf",
+    icon: FileText,
+    ready: true,
+    action: "attach-pdf" as const,
+  },
   { label: "Image Observations", href: "#", icon: ImageIcon, ready: false },
   { label: "Voice Assistant", href: "#", icon: Mic, ready: false },
   { label: "Medicine Lookup", href: "#", icon: Pill, ready: false },
@@ -53,7 +60,9 @@ export function PatientShell({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
   const user = useAuthStore((s) => s.user);
+  const setPendingChatFile = useUIStore((s) => s.setPendingChatFile);
   useMeQuery();
   const { data: profile } = usePatientProfileQuery();
   const { data: conversations = [] } = useConversationsQuery();
@@ -99,8 +108,29 @@ export function PatientShell({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const handleSidebarPdfChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0] ?? null;
+    e.target.value = "";
+    if (!picked) return;
+
+    setPendingChatFile(picked);
+    setSidebarOpen(false);
+    const onChatRoute =
+      pathname === "/dashboard" || pathname.startsWith("/dashboard/chat/");
+    if (!onChatRoute) {
+      router.push("/dashboard");
+    }
+  };
+
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground">
+      <input
+        ref={pdfInputRef}
+        type="file"
+        accept=".pdf,.txt,.md"
+        className="hidden"
+        onChange={handleSidebarPdfChange}
+      />
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/30 backdrop-blur-xs lg:hidden"
@@ -156,9 +186,10 @@ export function PatientShell({ children }: { children: React.ReactNode }) {
           <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Workspace
           </p>
-          {NAV_ITEMS.map(({ label, href, icon: Icon, ready }) => {
+          {NAV_ITEMS.map(({ label, href, icon: Icon, ready, action }) => {
             const isActive =
               ready &&
+              !action &&
               (href === "/dashboard"
                 ? pathname === "/dashboard" ||
                   pathname.startsWith("/dashboard/chat")
@@ -178,6 +209,20 @@ export function PatientShell({ children }: { children: React.ReactNode }) {
                     Soon
                   </span>
                 </div>
+              );
+            }
+
+            if (action === "attach-pdf") {
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => pdfInputRef.current?.click()}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-slate-200/60"
+                >
+                  <Icon className="h-4 w-4 text-slate-500" />
+                  <span>{label}</span>
+                </button>
               );
             }
 

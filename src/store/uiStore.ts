@@ -36,6 +36,9 @@ interface UIStoreState {
   ) => void;
   closeConfirmation: () => void;
   setConfirmLoading: (loading: boolean) => void;
+
+  pendingChatFile: File | null;
+  setPendingChatFile: (file: File | null) => void;
 }
 
 const DEFAULT_CONFIRM: ConfirmConfig = {
@@ -107,4 +110,7 @@ export const useUIStore = create<UIStoreState>((set, get) => ({
     set((state) => ({
       confirmConfig: { ...state.confirmConfig, loading },
     })),
+
+  pendingChatFile: null,
+  setPendingChatFile: (file) => set({ pendingChatFile: file }),
 }));
