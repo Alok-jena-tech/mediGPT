@@ -39,6 +39,9 @@ interface UIStoreState {
 
   pendingChatFile: File | null;
   setPendingChatFile: (file: File | null) => void;
+
+  sentChatImageUrls: Record<string, string>;
+  rememberSentChatImage: (key: string, url: string) => void;
 }
 
 const DEFAULT_CONFIRM: ConfirmConfig = {
@@ -113,4 +116,10 @@ export const useUIStore = create<UIStoreState>((set, get) => ({
 
   pendingChatFile: null,
   setPendingChatFile: (file) => set({ pendingChatFile: file }),
+
+  sentChatImageUrls: {},
+  rememberSentChatImage: (key, url) =>
+    set((state) => ({
+      sentChatImageUrls: { ...state.sentChatImageUrls, [key]: url },
+    })),
 }));

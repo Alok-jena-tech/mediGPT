@@ -144,8 +144,22 @@ export async function streamChatMessage(
   );
 }
 
-export async function streamChatMessageWithFile(
-  conversationId: string,
+const IMAGE_EXTENSION_RE = /\.(png|jpe?g|webp)$/i;
+
+export function isImageAttachmentFile(file: {
+  name: string;
+  type?: string;
+}): boolean {
+  if (file.type && file.type.startsWith("image/")) {
+    return ["image/png", "image/jpeg", "image/webp"].includes(
+      file.type.toLowerCase()
+    );
+  }
+  return IMAGE_EXTENSION_RE.test(file.name);
+}
+
+async function streamMultipartAttachment(
+  url: string,
   file: File,
   content: string,
   callbacks: StreamCallbacks
@@ -153,9 +167,33 @@ export async function streamChatMessageWithFile(
   const form = new FormData();
   form.append("file", file);
   form.append("content", content);
-  await consumeSSEEndpoint(
+  await consumeSSEEndpoint(url, form, callbacks);
+}
+
+export async function streamChatMessageWithFile(
+  conversationId: string,
+  file: File,
+  content: string,
+  callbacks: StreamCallbacks
+): Promise<void> {
+  await streamMultipartAttachment(
     ENDPOINTS.CHAT.STREAM_FILE(conversationId),
-    form,
+    file,
+    content,
+    callbacks
+  );
+}
+
+export async function streamChatMessageWithImage(
+  conversationId: string,
+  file: File,
+  content: string,
+  callbacks: StreamCallbacks
+): Promise<void> {
+  await streamMultipartAttachment(
+    ENDPOINTS.CHAT.STREAM_IMAGE(conversationId),
+    file,
+    content,
     callbacks
   );
 }

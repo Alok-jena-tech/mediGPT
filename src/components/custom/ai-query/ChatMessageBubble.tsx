@@ -6,6 +6,8 @@ import {
   BookOpen,
   Check,
   Copy,
+  FileText,
+  Image as ImageIcon,
   RotateCcw,
   Sparkles,
   Stethoscope,
@@ -58,10 +60,33 @@ export function ChatMessageBubble({
   };
 
   if (message.role === "user") {
+    const attachmentMatch = message.content.match(
+      /^Attached (image|file): ([^\n]+)\n\n([\s\S]*)$/
+    );
     return (
       <div className="flex justify-end">
-        <div className="max-w-[82%] sm:max-w-[74%] rounded-2xl rounded-br-sm bg-gradient-to-br from-emerald-600 to-teal-600 px-4 py-3 text-sm leading-relaxed text-white shadow-sm">
-          <p className="whitespace-pre-wrap break-words">{message.content}</p>
+        <div className="max-w-[82%] sm:max-w-[74%] rounded-2xl rounded-br-sm bg-gradient-to-br from-emerald-600 to-teal-600 px-4 py-3 text-sm leading-relaxed text-white shadow-sm space-y-2">
+          {message.local_image_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={message.local_image_url}
+              alt={attachmentMatch ? attachmentMatch[2] : "Uploaded medical image"}
+              className="max-h-56 w-auto rounded-xl border border-white/25 object-contain bg-black/10"
+            />
+          )}
+          {attachmentMatch && (
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-medium text-white">
+              {attachmentMatch[1] === "image" ? (
+                <ImageIcon className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <FileText className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span className="truncate">{attachmentMatch[2]}</span>
+            </div>
+          )}
+          <p className="whitespace-pre-wrap break-words">
+            {attachmentMatch ? attachmentMatch[3] : message.content}
+          </p>
         </div>
       </div>
     );

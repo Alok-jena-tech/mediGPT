@@ -16,6 +16,7 @@ export const ENDPOINTS = {
     MESSAGES: (id: string) => `/chat/conversations/${id}/messages`,
     STREAM: (id: string) => `/chat/conversations/${id}/stream`,
     STREAM_FILE: (id: string) => `/chat/conversations/${id}/stream-file`,
+    STREAM_IMAGE: (id: string) => `/chat/conversations/${id}/stream-image`,
     REGENERATE: (messageId: string) => `/chat/messages/${messageId}/regenerate`,
   },
   KB: {

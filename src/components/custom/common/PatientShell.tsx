@@ -49,7 +49,13 @@ const NAV_ITEMS = [
     ready: true,
     action: "attach-pdf" as const,
   },
-  { label: "Image Observations", href: "#", icon: ImageIcon, ready: false },
+  {
+    label: "Image Observations",
+    href: "#attach-image",
+    icon: ImageIcon,
+    ready: true,
+    action: "attach-image" as const,
+  },
   { label: "Voice Assistant", href: "#", icon: Mic, ready: false },
   { label: "Medicine Lookup", href: "#", icon: Pill, ready: false },
 ];
@@ -61,6 +67,7 @@ export function PatientShell({ children }: { children: React.ReactNode }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
   const pdfInputRef = useRef<HTMLInputElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const user = useAuthStore((s) => s.user);
   const setPendingChatFile = useUIStore((s) => s.setPendingChatFile);
   useMeQuery();
@@ -108,7 +115,9 @@ export function PatientShell({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const handleSidebarPdfChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSidebarAttachmentChange = (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const picked = e.target.files?.[0] ?? null;
     e.target.value = "";
     if (!picked) return;
@@ -129,7 +138,14 @@ export function PatientShell({ children }: { children: React.ReactNode }) {
         type="file"
         accept=".pdf,.txt,.md"
         className="hidden"
-        onChange={handleSidebarPdfChange}
+        onChange={handleSidebarAttachmentChange}
+      />
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={handleSidebarAttachmentChange}
       />
       {sidebarOpen && (
         <div
@@ -212,12 +228,14 @@ export function PatientShell({ children }: { children: React.ReactNode }) {
               );
             }
 
-            if (action === "attach-pdf") {
+            if (action === "attach-pdf" || action === "attach-image") {
+              const targetInput =
+                action === "attach-image" ? imageInputRef : pdfInputRef;
               return (
                 <button
                   key={label}
                   type="button"
-                  onClick={() => pdfInputRef.current?.click()}
+                  onClick={() => targetInput.current?.click()}
                   className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-slate-700 transition-colors hover:bg-slate-200/60"
                 >
                   <Icon className="h-4 w-4 text-slate-500" />

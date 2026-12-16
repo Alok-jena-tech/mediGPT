@@ -24,6 +24,7 @@ export interface ChatMessage {
   emergency_alert: boolean;
   follow_ups: string[];
   citations?: Citation[];
+  local_image_url?: string;
   model_used: string | null;
   created_at: string;
 }

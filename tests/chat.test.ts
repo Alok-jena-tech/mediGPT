@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseSSEBlock } from "@/apis/chat";
+import { isImageAttachmentFile, parseSSEBlock } from "@/apis/chat";
+import { ENDPOINTS } from "@/constants/endpoints/endpoints";
 
 describe("parseSSEBlock", () => {
   it("parses meta event payloads including RAG citations", () => {
@@ -60,5 +61,20 @@ describe("parseSSEBlock", () => {
 
     expect(parseSSEBlock(": keep-alive comment")).toBeNull();
     expect(parseSSEBlock("event: token\ndata: not-valid-json")).toBeNull();
+  });
+});
+
+describe("Image observation chat helpers", () => {
+  it("builds stream-image endpoint and detects supported image files", () => {
+    expect(ENDPOINTS.CHAT.STREAM_IMAGE("conv-42")).toBe(
+      "/chat/conversations/conv-42/stream-image"
+    );
+    expect(isImageAttachmentFile({ name: "rash.png", type: "image/png" })).toBe(
+      true
+    );
+    expect(isImageAttachmentFile({ name: "scan.jpg" })).toBe(true);
+    expect(isImageAttachmentFile({ name: "lab.pdf", type: "application/pdf" })).toBe(
+      false
+    );
   });
 });
