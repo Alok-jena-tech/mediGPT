@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowUp,
+  AudioLines,
   FileSearch,
   FileText,
   HeartPulse,
@@ -676,6 +677,18 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
               }
               className="max-h-44 min-h-[40px] flex-1 resize-none bg-transparent px-1.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
             />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={isStreaming}
+              onClick={() => router.push("/dashboard/voice")}
+              title="Open Multilingual Voice Assistant"
+              aria-label="Open Voice Assistant"
+              className="h-9 w-9 shrink-0 rounded-xl bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
+            >
+              <AudioLines className="h-4 w-4" />
+            </Button>
             <Button
               type="button"
               size="icon"

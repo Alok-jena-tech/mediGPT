@@ -56,7 +56,7 @@ const NAV_ITEMS = [
     ready: true,
     action: "attach-image" as const,
   },
-  { label: "Voice Assistant", href: "#", icon: Mic, ready: false },
+  { label: "Voice Assistant", href: "/dashboard/voice", icon: Mic, ready: true },
   { label: "Medicine Lookup", href: "#", icon: Pill, ready: false },
 ];
 

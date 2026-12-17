@@ -28,4 +28,10 @@ export const ENDPOINTS = {
     DOCUMENT: (docId: string) => `/kb/documents/${docId}`,
     QUERY_PREVIEW: "/kb/query-preview",
   },
+  VOICE: {
+    LANGUAGES: "/voice/languages",
+    SESSIONS: "/voice/sessions",
+    SESSION: (id: string) => `/voice/sessions/${id}`,
+    TURNS: (id: string) => `/voice/sessions/${id}/turns`,
+  },
 } as const;
