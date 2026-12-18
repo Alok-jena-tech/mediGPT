@@ -2,6 +2,8 @@
 
 Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS frontend for **MediGPT** — delivering the Patient Workspace (streaming AI medical chat, PDF/image attachments, medical profile/memory, and hands-free multilingual voice assistant) and the RBAC-protected Admin Console (Knowledge Base & RAG versioning and Revenue & AI Cost Analytics).
 
+> **Backend Repository:** [Alok-jena-tech/mediGPT-backend](https://github.com/Alok-jena-tech/mediGPT-backend)
+
 ---
 
 ## Tech Stack
@@ -78,7 +80,7 @@ Available variables in [`.env.example`](./.env.example):
 npm run dev
 ```
 
-Make sure the MediGPT backend is running on `http://localhost:8000` (or update `NEXT_PUBLIC_API_BASE_URL`), then open `http://localhost:3000`.
+Make sure the [MediGPT Backend API](https://github.com/Alok-jena-tech/mediGPT-backend) is running on `http://localhost:8000` (or update `NEXT_PUBLIC_API_BASE_URL`), then open `http://localhost:3000`.
 
 ---
 
