@@ -4,8 +4,8 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3,
   BookOpen,
-  Cpu,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -47,11 +47,11 @@ const ADMIN_NAV = [
     ready: false,
   },
   {
-    label: "AI Configuration",
-    href: "#",
-    icon: Cpu,
+    label: "AI Cost & Revenue",
+    href: "/admin/analytics",
+    icon: BarChart3,
     permission: "ai_config:manage",
-    ready: false,
+    ready: true,
   },
 ] as const;
 

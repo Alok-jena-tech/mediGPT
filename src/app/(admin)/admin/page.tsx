@@ -284,25 +284,32 @@ export default function AdminDashboardPage() {
             />
           }
         >
-          <Card className="flex flex-col justify-between border-slate-200/80 bg-white shadow-xs">
+          <Card className="flex flex-col justify-between border-slate-200/80 bg-white shadow-xs hover:border-indigo-300 transition-colors">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div className="rounded-xl bg-indigo-50 p-2.5 text-indigo-600">
                   <Cpu className="h-5 w-5" />
                 </div>
-                <Badge variant="secondary">Planned</Badge>
+                <Badge variant="success">Live</Badge>
               </div>
               <CardTitle className="mt-3 text-base">
-                AI Model &amp; Safety Guardrails
+                Revenue &amp; AI Cost Analytics
               </CardTitle>
               <CardDescription>
-                Configure Groq/OpenAI defaults, emergency red-flag keywords, and
-                minimum cosine similarity thresholds.
+                Track token spend, latency, and estimated monthly margin across
+                Chat, PDFs, Images, and Multilingual Voice turns.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button disabled variant="outline" className="w-full">
-                Coming Soon
+              <Button
+                asChild
+                variant="outline"
+                className="w-full justify-between border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+              >
+                <Link href="/admin/analytics">
+                  Open Cost &amp; Revenue
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
               </Button>
             </CardContent>
           </Card>

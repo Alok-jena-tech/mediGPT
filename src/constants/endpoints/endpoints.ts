@@ -34,4 +34,7 @@ export const ENDPOINTS = {
     SESSION: (id: string) => `/voice/sessions/${id}`,
     TURNS: (id: string) => `/voice/sessions/${id}/turns`,
   },
+  ADMIN: {
+    USAGE_ANALYTICS: "/admin/analytics/usage",
+  },
 } as const;
