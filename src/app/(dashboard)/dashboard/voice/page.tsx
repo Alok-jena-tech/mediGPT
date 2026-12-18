@@ -34,7 +34,11 @@ import {
 } from "@/querys/useVoiceQueries";
 
 const SILENCE_AUTO_SEND_MS = 2000;
-const SPEECH_THRESHOLD = 7;
+const BASE_SPEECH_THRESHOLD = 18;
+const MIN_SPEECH_FRAMES = 10;
+const MIC_WARMUP_MS = 450;
+const NOISE_CALIBRATION_END_MS = 850;
+const MIN_AUDIO_BLOB_BYTES = 1500;
 
 function formatDuration(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
@@ -98,6 +102,7 @@ export default function VoiceAssistantPage() {
   const rafRef = useRef<number | null>(null);
   const shouldSendOnStopRef = useRef(true);
   const hasSpokenRef = useRef(false);
+  const speechFrameCountRef = useRef(0);
   const lastSpeechAtRef = useRef(0);
   const autoStoppingRef = useRef(false);
   const handsFreeActiveRef = useRef(false);
@@ -182,13 +187,9 @@ export default function VoiceAssistantPage() {
           );
         }
         setLatestCreatedTurnId(turn.id);
-      } catch (error) {
+      } catch {
         handsFreeActiveRef.current = false;
-        const msg =
-          error instanceof Error
-            ? error.message
-            : "Could not process voice consultation.";
-        toast.error("Voice Processing Failed", msg);
+        // Axios response interceptor already displays API/network error toasts
       }
     },
     [activeSessionId, createSession, selectedLanguage, submitTurn, toast]
@@ -214,6 +215,7 @@ export default function VoiceAssistantPage() {
       chunksRef.current = [];
       shouldSendOnStopRef.current = true;
       hasSpokenRef.current = false;
+      speechFrameCountRef.current = 0;
       autoStoppingRef.current = false;
       lastSpeechAtRef.current = Date.now();
       handsFreeActiveRef.current = handsFreeLoop;
@@ -244,9 +246,15 @@ export default function VoiceAssistantPage() {
         setIsRecording(false);
         setRecordingSeconds(0);
 
-        if (sendNow && blob.size > 0) {
+        if (sendNow && blob.size >= MIN_AUDIO_BLOB_BYTES) {
           const ext = mimeType.includes("mp4") ? "m4a" : "webm";
           void sendAudioBlob(blob, `voice_query.${ext}`);
+        } else if (sendNow && blob.size > 0) {
+          handsFreeActiveRef.current = false;
+          toast.info(
+            "No Speech Detected",
+            "Recording was too short. Please speak clearly and try again."
+          );
         }
       };
 
@@ -264,24 +272,56 @@ export default function VoiceAssistantPage() {
           audioCtxRef.current = ctx;
 
           const dataArray = new Uint8Array(analyser.frequencyBinCount);
+          const startedAt = Date.now();
+          let noiseSum = 0;
+          let noiseCount = 0;
+          let dynamicThreshold = BASE_SPEECH_THRESHOLD;
+
           const updateMeter = () => {
             analyser.getByteFrequencyData(dataArray);
+            // Focus on human speech frequencies (skip low-frequency fan/AC rumble in bins 0..1)
+            const voiceStart = 2;
+            const voiceEnd = Math.min(36, dataArray.length);
             let sum = 0;
-            for (let i = 0; i < dataArray.length; i++) {
+            for (let i = voiceStart; i < voiceEnd; i++) {
               sum += dataArray[i];
             }
-            const avg = sum / dataArray.length;
+            const avg = sum / Math.max(1, voiceEnd - voiceStart);
             const level = Math.min(100, Math.round((avg / 128) * 100));
             setAudioLevel(level);
 
             const now = Date.now();
-            if (level >= SPEECH_THRESHOLD) {
-              if (!hasSpokenRef.current) {
+            const elapsedMs = now - startedAt;
+
+            // Ignore initial mic-open pop, then calibrate ambient room noise floor
+            if (elapsedMs < MIC_WARMUP_MS) {
+              speechFrameCountRef.current = 0;
+              rafRef.current = requestAnimationFrame(updateMeter);
+              return;
+            }
+            if (elapsedMs < NOISE_CALIBRATION_END_MS && !hasSpokenRef.current) {
+              noiseSum += level;
+              noiseCount += 1;
+              const ambientAvg = noiseSum / noiseCount;
+              dynamicThreshold = Math.min(
+                45,
+                Math.max(BASE_SPEECH_THRESHOLD, Math.round(ambientAvg + 10))
+              );
+            }
+
+            if (level >= dynamicThreshold) {
+              speechFrameCountRef.current += 1;
+              if (!hasSpokenRef.current && speechFrameCountRef.current >= MIN_SPEECH_FRAMES) {
                 hasSpokenRef.current = true;
                 setSpeechDetected(true);
               }
               lastSpeechAtRef.current = now;
               setSilenceCountdownSec(null);
+            } else if (!hasSpokenRef.current) {
+              speechFrameCountRef.current = Math.max(
+                0,
+                speechFrameCountRef.current - 1
+              );
             } else if (hasSpokenRef.current && !autoStoppingRef.current) {
               const silentMs = now - lastSpeechAtRef.current;
               if (silentMs >= SILENCE_AUTO_SEND_MS) {

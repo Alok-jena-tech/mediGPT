@@ -51,6 +51,7 @@ export async function submitVoiceTurn(params: {
     form,
     {
       headers: { "Content-Type": "multipart/form-data" },
+      timeout: 60_000,
     }
   );
   return res.data;
